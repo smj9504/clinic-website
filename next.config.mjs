@@ -43,8 +43,11 @@ const nextConfig = {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
       ...PERSONAL_DATA_API_PATHS.map((source) => ({ source, headers: NO_STORE_HEADERS })),
-      // 압축 영상은 내용을 바꿀 때 파일 이름도 바꾸므로 브라우저가 1년간 보관하게 한다
-      { source: "/videos/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      // 아래 두 폴더의 파일은 내용을 바꿀 때 이름도 바꾸므로 브라우저가 1년간 보관하게 한다
+      ...["/images/:path*", "/videos/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      })),
       // 관리자 화면은 검색에 노출하지 않는다 (app/admin/layout.tsx의 noindex와 같은 뜻)
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];

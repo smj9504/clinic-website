@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { publicServerError } from "@/lib/apiError";
-import { withCompressedVideos } from "@/lib/compressedVideos";
+import { withLocalMedia } from "@/lib/localMedia";
 import { requireAdmin } from "@/lib/adminAuth";
 
 /**
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
   }
 
   // PGRST116 = no rows found → return null so client uses defaults
-  return NextResponse.json({ data: withCompressedVideos(data?.data ?? null) });
+  return NextResponse.json({ data: withLocalMedia(data?.data ?? null) });
 }
 
 /**
