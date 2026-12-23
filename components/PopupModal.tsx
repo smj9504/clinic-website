@@ -11,6 +11,8 @@ import { stripImagePosition, getImageCropStyle } from "@/lib/imagePosition";
 
 const DISMISS_EVENT = "popup_dismissed_event";
 const AUTO_ADVANCE_MS = 6000;
+/** 이미지를 좌우로 밀었다고 판단하는 최소 이동 거리(px) */
+const SWIPE_THRESHOLD = 40;
 
 /** HTML 태그를 제거하고 순수 텍스트만 반환 */
 function stripHtml(str: string): string {
@@ -164,14 +166,60 @@ export default function PopupModal() {
     }
   };
 
+  // 손가락이 닿아 있는 동안은 자동 전환을 멈춘다. (탭 목록을 밀어보는 중에
+  // 슬라이드가 넘어가면 목록 위치가 되돌아가 버린다) 손을 떼면 처음부터 다시 센다.
+  const [touching, setTouching] = useState(false);
+
   // 5~7초마다 다음 카테고리로 자동 전환. 사용자가 직접 탭을 클릭하면 타이머가 리셋된다.
   useEffect(() => {
-    if (!open || !hasMultiple) return;
+    if (!open || !hasMultiple || touching) return;
     const timer = setTimeout(() => {
       setSlideIndex((i) => (i + 1) % popupItems.length);
     }, AUTO_ADVANCE_MS);
     return () => clearTimeout(timer);
-  }, [open, hasMultiple, slideIndex, popupItems.length]);
+  }, [open, hasMultiple, slideIndex, popupItems.length, touching]);
+
+  // 모바일에서는 탭 목록이 가로 스크롤되므로, 현재 탭이 항상 가운데 보이도록 맞춘다.
+  // scrollIntoView는 배경 페이지까지 움직일 수 있어 목록만 직접 스크롤한다.
+  const tabListRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = tabListRef.current;
+    const tab = list?.children[slideIndex] as HTMLElement | undefined;
+    if (!open || !list || !tab) return;
+    list.scrollTo({
+      left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [open, slideIndex]);
+
+  // 이미지를 좌우로 밀어 이전/다음 이벤트로 이동
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipedRef = useRef(false);
+
+  const handleSwipeStart = (e: React.TouchEvent) => {
+    setTouching(true);
+    swipedRef.current = false;
+    touchStartRef.current =
+      e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  };
+
+  const handleSwipeEnd = (e: React.TouchEvent) => {
+    setTouching(false);
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || !hasMultiple) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) <= Math.abs(dy)) return;
+    swipedRef.current = true;
+    const count = popupItems.length;
+    setSlideIndex((i) => (i + (dx < 0 ? 1 : -1) + count) % count);
+  };
+
+  const handleTouchCancel = () => {
+    setTouching(false);
+    touchStartRef.current = null;
+  };
 
   if (!open) return null;
 
@@ -220,7 +268,10 @@ export default function PopupModal() {
             className={`relative w-full bg-bg-alt overflow-hidden ${
               imageRatio ? "" : "aspect-[4/5] sm:aspect-[16/9]"
             }`}
-            style={imageRatio ? { aspectRatio: imageRatio } : undefined}
+            style={{ touchAction: "pan-y pinch-zoom", ...(imageRatio ? { aspectRatio: imageRatio } : {}) }}
+            onTouchStart={handleSwipeStart}
+            onTouchEnd={handleSwipeEnd}
+            onTouchCancel={handleTouchCancel}
           >
             {popupItems.map((item, i) => {
               // 다음 카테고리로 넘어갈 때 항상 왼쪽으로 미끄러지도록, 순환을 고려한 최단 상대 위치를 구한다.
@@ -287,33 +338,58 @@ export default function PopupModal() {
             {/* Whole image is a link to event detail */}
             <a
               href={currentItem.linkUrl}
-              onClick={() => setOpen(false)}
+              onClick={(e) => {
+                // 밀어서 넘긴 직후의 클릭으로 상세 페이지에 들어가지 않게 한다.
+                if (swipedRef.current) {
+                  swipedRef.current = false;
+                  e.preventDefault();
+                  return;
+                }
+                setOpen(false);
+              }}
+              draggable={false}
               className="absolute inset-0"
               aria-label={currentItem.categoryLabel || currentItem.title}
             />
           </div>
         )}
 
-        {/* Bottom category tabs — column count always matches event count, so each tab evenly splits the width */}
+        {/*
+          하단 카테고리 탭.
+          - 모바일: 탭 폭을 글자 길이에 맞추고 가로로 밀어 본다. 이벤트 수만큼 폭을
+            균등 분할하면 개수가 많을 때 글자가 한 자씩 세로로 떨어진다.
+            탭이 적어 폭이 남으면 남는 폭을 나눠 가져 줄을 꽉 채운다.
+          - PC(sm 이상): 이벤트 수만큼 폭을 균등 분할한다.
+        */}
         {hasMultiple && (
-          <div
-            className="grid w-full flex-shrink-0"
-            style={{ gridTemplateColumns: `repeat(${popupItems.length}, minmax(0, 1fr))` }}
-          >
-            {popupItems.map((item, i) => (
-              <button
-                key={item.eventId}
-                onClick={() => setSlideIndex(i)}
-                className="min-w-0 py-3.5 px-2 text-xs sm:text-sm font-semibold text-center transition-colors line-clamp-2 sm:truncate"
-                style={{
-                  letterSpacing: "-0.01em",
-                  background: i === slideIndex ? "var(--color-accent)" : "var(--color-bg)",
-                  color: i === slideIndex ? "#fff" : "var(--color-ink-muted)",
-                }}
-              >
-                {item.categoryLabel || item.title.split("\n")[0]}
-              </button>
-            ))}
+          <div className="flex w-full flex-shrink-0">
+            <div
+              ref={tabListRef}
+              className="relative flex min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              onTouchStart={() => setTouching(true)}
+              onTouchEnd={() => setTouching(false)}
+              onTouchCancel={() => setTouching(false)}
+            >
+              {popupItems.map((item, i) => (
+                <button
+                  key={item.eventId}
+                  onClick={() => setSlideIndex(i)}
+                  aria-current={i === slideIndex ? "true" : undefined}
+                  className="flex-[1_0_auto] whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-center transition-colors sm:min-w-0 sm:flex-1 sm:truncate sm:px-2"
+                  style={{
+                    letterSpacing: "-0.01em",
+                    background: i === slideIndex ? "var(--color-accent)" : "var(--color-bg)",
+                    color: i === slideIndex ? "#fff" : "var(--color-ink-muted)",
+                  }}
+                >
+                  {item.categoryLabel || item.title.split("\n")[0]}
+                </button>
+              ))}
+            </div>
+            {/* 모바일에서는 탭이 일부만 보이므로 전체 중 몇 번째인지 함께 알려준다 */}
+            <div className="flex flex-shrink-0 items-center border-l border-line px-3 text-xs tabular-nums text-ink-muted sm:hidden">
+              {slideIndex + 1} / {popupItems.length}
+            </div>
           </div>
         )}
 
