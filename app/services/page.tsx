@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -11,6 +10,7 @@ import { useServiceCatalog } from "@/lib/useServices";
 import { isVideoUrl, sortServicesForDisplay } from "@/lib/services";
 import { useSiteData, getBannerImage, getMenuLabel } from "@/lib/useSiteData";
 import { useLocale, useT } from "@/lib/i18n";
+import BannerImage from "@/components/BannerImage";
 import { stripImagePosition, getImageCropStyle } from "@/lib/imagePosition";
 import EventImage from "@/components/EventImage";
 import EventEndedOverlay from "@/components/EventEndedOverlay";
@@ -115,7 +115,7 @@ function ServicesPageInner() {
                 style={{ ...getImageCropStyle(banner) }}
               />
             ) : (
-              <Image
+              <BannerImage
                 src={stripImagePosition(banner)}
                 alt="고운빛한의원 시술 안내"
                 fill

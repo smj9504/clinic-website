@@ -22,6 +22,7 @@ import StepProcess from "@/components/subpages/StepProcess";
 import SequentialChecklist from "@/components/subpages/SequentialChecklist";
 import PointCards from "@/components/subpages/PointCards";
 import ChecklistBlocks from "@/components/subpages/ChecklistBlocks";
+import BannerImage from "@/components/BannerImage";
 import { stripImagePosition, getImageCropStyle } from "@/lib/imagePosition";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 
@@ -479,7 +480,7 @@ export default function SubPageDetail() {
       >
         {(page.titleBgImage || page.image) && (
           <div className="absolute inset-0 opacity-30">
-            <Image
+            <BannerImage
               src={stripImagePosition(page.titleBgImage || page.image || "")}
               alt={page.title}
               fill

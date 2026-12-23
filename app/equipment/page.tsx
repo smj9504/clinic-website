@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { useSiteData } from "@/lib/useSiteData";
 import { useLocale, useT } from "@/lib/i18n";
 import { useServiceCatalog } from "@/lib/useServices";
@@ -9,6 +8,7 @@ import { isServiceVisible, type Service } from "@/lib/services";
 import type { Equipment } from "@/lib/data";
 import EquipmentServicesModal from "@/components/equipment/EquipmentServicesModal";
 import EquipmentImage from "@/components/EquipmentImage";
+import BannerImage from "@/components/BannerImage";
 import { stripImagePosition, getImageCropStyle } from "@/lib/imagePosition";
 
 const BLUR_PLACEHOLDER =
@@ -42,7 +42,7 @@ export default function EquipmentPage() {
       >
         {equipmentPageBanner && (
           <div className="absolute inset-0 opacity-30">
-            <Image
+            <BannerImage
               src={stripImagePosition(equipmentPageBanner)}
               alt="고운빛한의원 장비소개"
               fill

@@ -6,6 +6,7 @@ import { useSiteData, getBannerImage, getMenuLabel } from "@/lib/useSiteData";
 import { useT } from "@/lib/i18n";
 import EquipmentShowcase from "@/components/sections/EquipmentShowcase";
 import EquipmentCarousel from "@/components/sections/EquipmentCarousel";
+import BannerImage from "@/components/BannerImage";
 import { stripImagePosition, getImageCropStyle } from "@/lib/imagePosition";
 
 const BLUR_PLACEHOLDER =
@@ -28,7 +29,7 @@ export default function SkinBeautyPage() {
       >
         {banner && (
           <div className="absolute inset-0 opacity-30">
-            <Image
+            <BannerImage
               src={stripImagePosition(banner)}
               alt="피부미용"
               fill

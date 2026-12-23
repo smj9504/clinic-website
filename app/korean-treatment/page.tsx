@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSiteData, getBannerImage, getMenuLabel } from "@/lib/useSiteData";
 import { useT } from "@/lib/i18n";
 import { useScrollReveal } from "@/lib/useScrollReveal";
+import BannerImage from "@/components/BannerImage";
 import { stripImagePosition, getImageCropStyle } from "@/lib/imagePosition";
 
 const BLUR_PLACEHOLDER =
@@ -129,7 +130,7 @@ export default function KoreanTreatmentPage() {
       >
         {banner && (
           <div className="absolute inset-0 opacity-30">
-            <Image
+            <BannerImage
               src={stripImagePosition(banner)}
               alt="한방치료"
               fill
