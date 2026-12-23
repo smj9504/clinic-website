@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { publicServerError } from "@/lib/apiError";
+import { withCompressedVideos } from "@/lib/compressedVideos";
 import { requireAdminRequest } from "@/lib/adminAuth";
 import { todayKST } from "@/lib/date";
 import {
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  return NextResponse.json({ categories, subcategories, services });
+  return NextResponse.json({ categories, subcategories, services: withCompressedVideos(services) });
 }
 
 /**

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { publicServerError } from "@/lib/apiError";
+import { withCompressedVideos } from "@/lib/compressedVideos";
 import { requireAdminRequest } from "@/lib/adminAuth";
 import {
   isServiceVisible,
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   if (error) return publicServerError("services/[id] GET", error);
   if (!row) return notFound();
 
-  const service = toService(row as ServiceRow);
+  const service = withCompressedVideos(toService(row as ServiceRow));
 
   const { data: subRow } = await supabase
     .from("service_subcategories")
