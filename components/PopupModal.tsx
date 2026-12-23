@@ -19,16 +19,6 @@ function stripHtml(str: string): string {
   return str.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').trim();
 }
 
-function usePreloadImages(urls: string[]) {
-  useEffect(() => {
-    urls.forEach((url) => {
-      if (!url) return;
-      const img = new window.Image();
-      img.src = url;
-    });
-  }, [urls]);
-}
-
 function isEventActive(ev: { startDate?: string; endDate?: string }) {
   const today = todayKST();
   if (ev.startDate && ev.startDate > today) return false;
@@ -70,13 +60,6 @@ export default function PopupModal() {
 
   const eventActive = popup?.isActive && popupItems.length > 0;
 
-  // Preload popup images before the modal opens (both desktop and mobile variants)
-  const imageUrls = useMemo(
-    () => popupItems.flatMap((item) => [item.image, item.mobileImage]).filter((u): u is string => Boolean(u)),
-    [popupItems]
-  );
-  usePreloadImages(imageUrls);
-
   // 이미 한 번 열렸으면 재트리거 방지 (DB fetch 후 데이터 갱신 시 다시 열리는 버그 수정)
   const hasOpenedRef = useRef(false);
 
@@ -98,6 +81,27 @@ export default function PopupModal() {
     const timer = setTimeout(() => setOpen(true), 2000);
     return () => clearTimeout(timer);
   }, [loaded, isHome, eventActive, popupItems.length]);
+
+  // 한 번 보여준 슬라이드. 넘어갈 때 이미지가 사라지지 않도록 계속 그려둔다.
+  const shownRef = useRef(new Set<number>());
+  useEffect(() => {
+    if (open) shownRef.current.add(slideIndex);
+  }, [open, slideIndex]);
+
+  // 곧 보일 이미지(현재·이전·다음 슬라이드)만 미리 받아둔다. 전체를 받으면 이벤트가
+  // 많을 때 방문 한 번에 수 MB가 나가 Supabase 전송량(egress)을 크게 쓴다.
+  // 같은 이유로 팝업이 뜨지 않는 페이지나 "오늘은 그만 볼래요"를 누른 방문자는 받지 않는다.
+  useEffect(() => {
+    if (!loaded || !isHome || !eventActive) return;
+    if (!open && localStorage.getItem(DISMISS_EVENT) === todayKST()) return;
+    const count = popupItems.length;
+    const narrow = window.matchMedia("(max-width: 639px)").matches;
+    for (const i of new Set([slideIndex, slideIndex + 1, slideIndex - 1 + count])) {
+      const item = popupItems[i % count];
+      const url = (narrow && item.mobileImage) || item.image;
+      if (url) new window.Image().src = stripImagePosition(url);
+    }
+  }, [loaded, isHome, eventActive, open, slideIndex, popupItems]);
 
   const close = (dismiss = false) => {
     if (dismiss) {
@@ -155,7 +159,7 @@ export default function PopupModal() {
   /**
    * 이미지에서 실제 비율을 읽어 모달 크기에 반영한다.
    * onLoad와 ref 양쪽에서 호출하는 이유 — 이 팝업은 열리기 전에 이미지를
-   * 미리 받아두는데(usePreloadImages), 캐시에서 즉시 그려지는 이미지는
+   * 미리 받아두는데, 캐시에서 즉시 그려지는 이미지는
    * onLoad가 발생하지 않을 수 있다. ref 콜백에서 complete를 확인해 한 번
    * 더 재면 두 경우 모두 안전하다.
    */
@@ -279,6 +283,8 @@ export default function PopupModal() {
               let offset = i - slideIndex;
               if (offset > count / 2) offset -= count;
               if (offset < -count / 2) offset += count;
+              // 멀리 있는 슬라이드의 이미지는 가까워질 때까지 내려받지 않는다.
+              const renderImage = Math.abs(offset) <= 1 || shownRef.current.has(i);
 
               return (
                 <div
@@ -290,7 +296,7 @@ export default function PopupModal() {
                     pointerEvents: i === slideIndex ? "auto" : "none",
                   }}
                 >
-                  <Image
+                  {renderImage && <Image
                     src={stripImagePosition(item.image || fallbackImage)}
                     alt={item.categoryLabel || item.title}
                     fill
@@ -307,8 +313,8 @@ export default function PopupModal() {
                     }}
                     className={`object-cover ${item.mobileImage ? "hidden sm:block" : ""}`}
                     style={{ ...getImageCropStyle(item.image || fallbackImage) }}
-                  />
-                  {item.mobileImage && (
+                  />}
+                  {renderImage && item.mobileImage && (
                     <Image
                       src={stripImagePosition(item.mobileImage)}
                       alt={item.categoryLabel || item.title}

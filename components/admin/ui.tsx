@@ -248,7 +248,7 @@ export function ImageInput({
 
         const { error: uploadError } = await getSupabaseClient()
           .storage.from("site-assets")
-          .uploadToSignedUrl(urlJson.path, urlJson.token, file, { contentType: file.type });
+          .uploadToSignedUrl(urlJson.path, urlJson.token, file, { contentType: file.type, cacheControl: "31536000" });
         if (uploadError) {
           alert(`업로드 실패: ${uploadError.message}`);
           return;

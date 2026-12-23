@@ -88,6 +88,9 @@ export async function POST(request: NextRequest) {
     .from("site-assets")
     .upload(filePath, optimizedBuffer, {
       contentType,
+      // 파일 이름이 매번 새로 만들어져 내용이 바뀔 일이 없으므로 1년간 캐시한다.
+      // (기본값 1시간이면 재방문 때마다 다시 확인·전송되어 전송량을 쓴다)
+      cacheControl: "31536000",
       upsert: false,
     });
 
